@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import GearCTA from '../components/GearCTA.astro';
-import { PAID_SHEET_URL, FREE_SHEET_URL } from '../consts';
+import { PAID_SHEET_URL, FREE_SHEET_URL, PRO_BUNDLE_URL } from '../consts';
 ---
 <Base title="Shop" description="Printable keyboard shortcut cheat sheets from Keyboard Cheat Codes." image="/images/shortcut-cheat-sheet-cover.png">
   <section class="hero" style="padding-bottom:10px"><div class="wrap" style="display:block">
@@ -9,6 +9,15 @@ import { PAID_SHEET_URL, FREE_SHEET_URL } from '../consts';
     <h1>Cheat sheets that live next to your keyboard</h1>
   </div></section>
   <section class="block"><div class="wrap"><div class="cards">
+    <div class="card">
+      <a class="cover" href={PRO_BUNDLE_URL}><img src="/images/kcc-pro-bundle-cover.png" alt="The Keyboard Cheat Codes Pro Bundle: 5 one-page cheat sheets for Excel, Chrome, VS Code, Terminal and Notion" width="1280" height="720" loading="lazy" /></a>
+      <div class="body">
+        <span class="meta">new · 5 printable pdfs · mac + windows</span>
+        <h3><a href={PRO_BUNDLE_URL}>The Pro Bundle: 5 Essential Apps</a></h3>
+        <p>142 shortcuts on 5 one-page sheets: Excel, Chrome, VS Code, PowerShell + Terminal, and Notion with Slack and Google Docs. Mac and Windows side by side.</p>
+        <p style="margin-top:10px"><a class="btn" href={PRO_BUNDLE_URL}>See the Pro Bundle</a></p>
+      </div>
+    </div>
     <div class="card">
       <a class="cover" href={PAID_SHEET_URL}><img src="/images/shortcut-cheat-sheet-cover.png" alt="The Shortcut Cheat Sheet for Windows and Mac" width="1280" height="720" loading="lazy" /></a>
       <div class="body">
@@ -28,7 +37,7 @@ import { PAID_SHEET_URL, FREE_SHEET_URL } from '../consts';
       </div>
     </div>
   </div>
-  <p class="small" style="margin-top:22px">More coming: VS Code, Excel, Chrome and Notion sheets.</p>
+  <p class="small" style="margin-top:22px">Every paid sheet comes with the 30-day guarantee: if it doesn't help or save you real time, reply within 30 days for a full refund. <a href="/disclosure/#refunds">Details</a>.</p>
   <div style="margin-top:26px"><GearCTA title="Need the keyboard to go with it?" text="Every board from the videos plus switches, keycaps and desk upgrades, sorted by size and budget." /></div>
   </div></section>
 </Base>

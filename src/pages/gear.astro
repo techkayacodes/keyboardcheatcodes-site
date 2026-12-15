@@ -1,36 +1,81 @@
 ---
+// Gear page v2 (2026-11-26, Funnel Builder draft, NOT deployed).
+// Drop-in replacement for src/pages/gear.astro. Reads the same src/data/gear.json, so all 60
+// products, links and Amazon/Epomaker tags stay exactly as they are today.
+// What's new (all from "KCC Gear Page v2 - Layout for Friday's Draft"):
+//  1. Fixed jump links (Start here · My setup · Keyboards · Switches · Keycaps · Desk · Free cheat sheet)
+//  2. "My setup" section: renders only when gear.json has a "setup" list (see the draft note)
+//  3. Free cheat sheet box moved up (src=gear-top) + kept at the bottom (src=gear-bottom)
+//  4. Keyboards shown in 9 size buckets instead of 15 kinds (gear.json is not changed)
+//  5. Optional per-item "store" field, so a brand-program link shows "Check price on Keychron"
+//  6. Footer disclosure matches the top ("are", not "may be")
+// Needs FreeSheetCTA.astro v2 (same folder) for the src tags.
 import Base from '../layouts/Base.astro';
 import FreeSheetCTA from '../components/FreeSheetCTA.astro';
 import gear from '../data/gear.json';
 
-type Item = { id: string; name: string; kind: string; tier: string; why: string; program: string; link: string; affiliate: string };
+type Item = { id: string; name: string; kind: string; tier: string; why: string; program: string; link: string; affiliate: string; store?: string };
+type SetupEntry = { id: string; why: string };
 const all: Item[] = gear.groups.flatMap((g) => g.items as Item[]);
 const byId = new Map(all.map((i) => [i.id, i]));
 const pickLabels = ['Budget', 'Best first mechanical', 'Office', 'Gaming', 'Premium'];
 const picks = gear.picks.map((id, n) => ({ item: byId.get(id)!, label: pickLabels[n] }));
+const setup: { item: Item; why: string }[] = (((gear as any).setup ?? []) as SetupEntry[])
+  .filter((s) => byId.has(s.id) && s.why)
+  .map((s) => ({ item: byId.get(s.id)!, why: s.why }));
+const setupPhoto: string | undefined = (gear as any).setup_photo;
 const hasAmazon = all.some((i) => i.affiliate.includes('amazon.'));
 const href = (i: Item) => i.affiliate || i.link;
 const rel = (i: Item) => (i.affiliate ? 'sponsored nofollow noopener' : 'nofollow noopener');
-const store = (i: Item) => {
-  const h = new URL(href(i)).hostname.replace(/^www\./, '');
-  const names: Record<string, string> = { 'amazon.com': 'Amazon', 'epomaker.com': 'Epomaker', 'keychron.com': 'Keychron', 'nuphy.com': 'NuPhy', 'wooting.io': 'Wooting', 'zsa.io': 'ZSA', 'moergo.com': 'MoErgo', 'olkb.com': 'OLKB' };
-  return names[h] ?? h;
+const storeNames: Record<string, string> = {
+  'amazon.com': 'Amazon', 'epomaker.com': 'Epomaker', 'keychron.com': 'Keychron', 'nuphy.com': 'NuPhy',
+  'wooting.io': 'Wooting', 'zsa.io': 'ZSA', 'moergo.com': 'MoErgo', 'olkb.com': 'OLKB',
+  'logitech.com': 'Logitech', 'logitechg.com': 'Logitech', 'razer.com': 'Razer', 'hyperx.com': 'HyperX',
 };
-const tierName: Record<string, string> = { '$': 'under $70', '$$': '$70–150', '$$$': '$150+' };
+// An affiliate network link (Awin, impact.com...) has the network's hostname, so set "store" in gear.json for those.
+const store = (i: Item) => i.store ?? storeNames[new URL(href(i)).hostname.replace(/^www\./, '')] ?? 'the store';
+const tierName: Record<string, string> = { '$': 'under $70', '$$': '$70-150', '$$$': '$150+' };
 const accent = ['var(--lime)', 'var(--yellow)', 'var(--orange)', 'var(--cyan)'];
+
+// Size buckets for the keyboard list (display only; gear.json keeps its "kind" text).
+const buckets: [string, string, (k: string) => boolean][] = [
+  ['Full-size and 96%', 'Every key, numpad included. Best if you live in spreadsheets.', (k) => k.startsWith('full') || k.startsWith('1800')],
+  ['TKL (80%)', 'No numpad, so your mouse sits closer.', (k) => k.startsWith('tkl')],
+  ['75%', 'The sweet spot: F-row and arrows in a compact board. Most people land here.', (k) => k.startsWith('75')],
+  ['65% and Alice', 'Arrows kept, F-row gone. Small desk, still practical.', (k) => k.startsWith('65') || k.startsWith('alice')],
+  ['60% and 40%', 'Tiny boards that lean on layers. Great once shortcuts are second nature.', (k) => k.startsWith('60') || k.startsWith('40')],
+  ['Ortholinear', 'Keys in a straight grid instead of staggered rows.', (k) => k.startsWith('ortho')],
+  ['Split and ergonomic', 'For wrists that ache by 3 PM.', (k) => k.startsWith('split')],
+  ['Low-profile', 'Thin boards that feel close to a laptop.', (k) => k.startsWith('low')],
+  ['Numpad', 'Add a numpad only when you need one.', (k) => k.startsWith('numpad')],
+];
+const keyboards = gear.groups.find((g) => g.id === 'keyboards')!;
+const others = gear.groups.filter((g) => g.id !== 'keyboards');
+const kbItems = keyboards.items as Item[];
+const sized = buckets
+  .map(([title, intro, test]) => ({ title, intro, items: kbItems.filter((i) => test(i.kind.toLowerCase())) }))
+  .filter((b) => b.items.length);
+const placed = new Set(sized.flatMap((b) => b.items.map((i) => i.id)));
+const leftover = kbItems.filter((i) => !placed.has(i.id));
+if (leftover.length) sized.push({ title: 'More keyboards', intro: '', items: leftover });
+
+const jump = [
+  ['start', 'Start here'], ...(setup.length ? [['setup', 'My setup']] : []), ['keyboards', 'Keyboards'],
+  ...others.map((g) => [g.id, g.title === 'Desk upgrades' ? 'Desk' : g.title]), ['free-sheet', 'Free cheat sheet'],
+];
 ---
 <Base title="Keyboard Gear: Every Board, Switch and Desk Upgrade" description="Every keyboard from the Keyboard Cheat Codes videos, plus switches, keycaps and desk accessories, sorted by size and price.">
   <section class="hero" style="padding-bottom:10px"><div class="wrap" style="display:block">
     <span class="eyebrow">the gear list</span>
     <h1>Every keyboard, switch and desk upgrade from the videos</h1>
-    <p class="lead" style="max-width:56ch">Sorted by size and price, with one line on who each one is for. Not sure where to start? Grab one of the five picks below.</p>
+    <p class="lead" style="max-width:56ch">Sorted by size and price, with one line on who each one is for. New to mechanical keyboards? Start with the five picks below.</p>
     <p class="disclosure"><strong>Heads up:</strong> some links on this page are affiliate links. If you buy through one, I may earn a small commission at no extra cost to you.{hasAmazon && ' As an Amazon Associate I earn from qualifying purchases.'} Prices change, so check the store for today's price.</p>
     <nav class="jump" aria-label="Jump to section">
-      {gear.groups.map((g) => <a href={`#${g.id}`}>{g.title}</a>)}
+      {jump.map(([id, label]) => <a href={`#${id}`}>{label}</a>)}
     </nav>
   </div></section>
 
-  <section class="block"><div class="wrap">
+  <section class="block" id="start"><div class="wrap">
     <h2>Start here: one pick per budget</h2>
     <div class="picks">
       {picks.map(({ item, label }, n) => (
@@ -45,13 +90,57 @@ const accent = ['var(--lime)', 'var(--yellow)', 'var(--orange)', 'var(--cyan)'];
     </div>
   </div></section>
 
-  {gear.groups.map((g, gi) => (
+  {setup.length > 0 && (
+    <section class="block" id="setup"><div class="wrap">
+      <h2>My setup: what's on my desk right now</h2>
+      <p class="group-intro">The question I get most is "what keyboard do you use?" Here's the honest answer.</p>
+      <div class={setupPhoto ? 'setup has-photo' : 'setup'}>
+        {setupPhoto && <img class="setup-photo" src={setupPhoto} alt="My desk setup" loading="lazy" />}
+        <div class="setup-list">
+          {setup.map(({ item, why }) => (
+            <div class="setup-row">
+              <h3>{item.name}</h3>
+              <p>{why}</p>
+              <a class="btn alt small-btn" href={href(item)} rel={rel(item)} target="_blank">Check price on {store(item)}</a>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div></section>
+  )}
+
+  <section class="block"><div class="wrap">
+    <FreeSheetCTA src="gear-top" headline="Got the keyboard? Make it pay off." line="Grab my free Top 10 shortcuts sheet, Mac and Windows side by side, on one printable page." />
+  </div></section>
+
+  <section class="block" id="keyboards"><div class="wrap">
+    <h2>{keyboards.title}</h2>
+    <p class="group-intro">{keyboards.intro}{keyboards.video && <> <a href={keyboards.video}>Watch the video guide →</a></>}</p>
+    {sized.map((b, bi) => (
+      <div class="size">
+        <h3 class="size-title">{b.title} <span class="count">{b.items.length}</span></h3>
+        {b.intro && <p class="size-intro">{b.intro}</p>}
+        <div class="gear-grid">
+          {b.items.map((i) => (
+            <div class="gear-card" style={`--c:${accent[bi % accent.length]}`}>
+              <div class="gear-top"><span class="kind">{i.kind}</span><span class="tier" title={tierName[i.tier]}>{i.tier}</span></div>
+              <h3>{i.name}</h3>
+              <p>{i.why}</p>
+              <a class="btn alt small-btn" href={href(i)} rel={rel(i)} target="_blank">Check price on {store(i)}</a>
+            </div>
+          ))}
+        </div>
+      </div>
+    ))}
+  </div></section>
+
+  {others.map((g, gi) => (
     <section class="block" id={g.id}><div class="wrap">
       <h2>{g.title}</h2>
       <p class="group-intro">{g.intro}{g.video && <> <a href={g.video}>Watch the video guide →</a></>}</p>
       <div class="gear-grid">
         {(g.items as Item[]).map((i) => (
-          <div class="gear-card" style={`--c:${accent[gi % accent.length]}`}>
+          <div class="gear-card" style={`--c:${accent[(gi + 1) % accent.length]}`}>
             <div class="gear-top"><span class="kind">{i.kind}</span><span class="tier" title={tierName[i.tier]}>{i.tier}</span></div>
             <h3>{i.name}</h3>
             <p>{i.why}</p>
@@ -63,8 +152,8 @@ const accent = ['var(--lime)', 'var(--yellow)', 'var(--orange)', 'var(--cyan)'];
   ))}
 
   <section class="block"><div class="wrap" style="display:grid;gap:22px">
-    <p class="small" style="margin:0">Price key: $ under $70 · $$ $70–150 · $$$ over $150, roughly, in US dollars. Nothing here is sponsored: brands don't pay to be listed.</p>
-    <FreeSheetCTA />
+    <FreeSheetCTA id="free-sheet" src="gear-bottom" />
+    <p class="small" style="margin:0">Price key: $ under $70 · $$ $70-150 · $$$ over $150, roughly, in US dollars. Some links on this page are affiliate links, and nothing here is sponsored: brands don't pay to be listed.</p>
   </div></section>
 </Base>
 
@@ -81,6 +170,17 @@ const accent = ['var(--lime)', 'var(--yellow)', 'var(--orange)', 'var(--cyan)'];
   .pick .why { font-size: 14px; color: var(--muted); flex: 1; }
   .pick .go { font-weight: 800; }
   .group-intro { color: #2a2a2a; max-width: 65ch; margin: -6px 0 20px; }
+  .setup { display: grid; gap: 18px; }
+  .setup.has-photo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .setup-photo { width: 100%; border: 2.5px solid var(--ink); border-radius: var(--radius); object-fit: cover; }
+  .setup-list { display: grid; gap: 12px; }
+  .setup-row { border: 2.5px solid var(--ink); border-radius: var(--radius); padding: 12px 16px; border-left: 10px solid var(--yellow); }
+  .setup-row h3 { margin: 0 0 4px; font-size: 19px; }
+  .setup-row p { margin: 0; color: var(--muted); }
+  .size { margin-bottom: 26px; }
+  .size-title { font-size: 22px; margin: 0 0 4px; }
+  .size-title .count { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+  .size-intro { margin: 0 0 12px; color: var(--muted); max-width: 65ch; }
   .gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
   .gear-card { border: 2.5px solid var(--ink); border-radius: var(--radius); padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; border-top: 10px solid var(--c); }
   .gear-card h3 { font-size: 19px; margin: 2px 0 0; }
@@ -89,4 +189,5 @@ const accent = ['var(--lime)', 'var(--yellow)', 'var(--orange)', 'var(--cyan)'];
   .kind { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
   .tier { font-weight: 800; }
   .small-btn { padding: 8px 14px; font-size: 14px; box-shadow: 3px 3px 0 var(--ink); align-self: flex-start; margin-top: 6px; }
+  @media (max-width: 700px) { .setup.has-photo { grid-template-columns: 1fr; } }
 </style>

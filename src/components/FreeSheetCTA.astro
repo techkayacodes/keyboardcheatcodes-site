@@ -1,10 +1,23 @@
 ---
+// v2 (2026-11-26, Funnel Builder draft). Drop-in replacement for src/components/FreeSheetCTA.astro.
+// Every existing <FreeSheetCTA /> keeps working: with no props it renders exactly what v1 did.
+// New optional props: src (adds ?src= so Kit + Google Analytics show which box converts),
+// headline and line (custom copy for one placement).
 import { FREE_SHEET_URL } from '../consts';
+
+interface Props { src?: string; headline?: string; line?: string; id?: string }
+const {
+  src,
+  headline = 'Free: the Top 10 keyboard shortcuts (PC & Mac)',
+  line = 'The 10 shortcuts that save me hours every week, on one printable page. Stick it by your keyboard.',
+  id,
+} = Astro.props;
+const url = src ? `${FREE_SHEET_URL}?src=${encodeURIComponent(src)}` : FREE_SHEET_URL;
 ---
-<div class="offer">
+<div class="offer" id={id}>
   <div>
-    <h3>Free: the Top 10 keyboard shortcuts (PC &amp; Mac)</h3>
-    <p>The 10 shortcuts that save me hours every week, on one printable page. Stick it by your keyboard.</p>
+    <h3>{headline}</h3>
+    <p>{line}</p>
   </div>
-  <a class="btn" href={FREE_SHEET_URL}>Send me the cheat sheet</a>
+  <a class="btn" href={url}>Send me the cheat sheet</a>
 </div>
